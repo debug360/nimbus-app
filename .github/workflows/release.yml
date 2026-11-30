@@ -1,0 +1,99 @@
+name: Nimbus — Build APK, AAB & Déploiement Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test-and-android:
+    name: Tests & Build Android (APK + AAB)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Dépendances, analyse et tests
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Configurer la signature Play Store (si secrets configurés)
+        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.KEY_PROPERTIES != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
+          printf "%s\n" "$KEY_PROPERTIES" > android/key.properties
+
+      - name: Compiler l'APK Android (Release)
+        run: flutter build apk --release
+
+      - name: Compiler l'App Bundle Play Store (AAB)
+        run: flutter build appbundle --release
+
+      - name: Publier l'APK téléchargeable
+        uses: actions/upload-artifact@v4
+        with:
+          name: nimbus-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publier l'AAB Play Store
+        uses: actions/upload-artifact@v4
+        with:
+          name: nimbus-playstore-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+
+  deploy-web:
+    name: Build & Déploiement Web (GitHub Pages)
+    needs: test-and-android
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Compiler la version Web (Release)
+        run: |
+          flutter pub get
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+
+      - name: Préparer l'artefact Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: Déployer sur GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

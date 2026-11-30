@@ -1,0 +1,6 @@
+# Copiez ce fichier en android/key.properties et renseignez votre keystore Play Store.
+# Ne commitez JAMAIS android/key.properties ni votre fichier .jks !
+storePassword=CHANGEZ_MOI
+keyPassword=CHANGEZ_MOI
+keyAlias=upload
+storeFile=../upload-keystore.jks
