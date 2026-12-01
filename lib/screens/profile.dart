@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import '../data.dart' show AppState, formatCount;
 import '../hosting.dart';
 import '../main.dart' show markOnboardingSeen;
+import '../security.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'explore.dart';
+import 'security_center.dart';
 
 /// Profil développeur Nimbus : identité éditable, chiffres en direct, clé CLI,
 /// préférences persistées, sécurité 2FA, catalogue et mentions légales.
@@ -167,7 +169,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // --- Clé API / CLI ---
             Panel(
               padding: const EdgeInsets.all(14),
-              onTap: () => copy(context, h.cliToken, what: 'Jeton CLI'),
+              onTap: () =>
+                  copy(context, h.cliToken, what: 'Jeton CLI', secret: true),
               child: Row(
                 children: [
                   _iconBox(Icons.terminal_rounded, cs.primary),
@@ -286,14 +289,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     },
                   ),
                   Divider(height: 1, indent: 56, color: hairline(context)),
+                  ListenableBuilder(
+                    listenable: SecurityVault.instance,
+                    builder: (context, _) {
+                      final v = SecurityVault.instance;
+                      return _navRow(
+                        context,
+                        Icons.shield_rounded,
+                        'Centre de sécurité & 2FA',
+                        'Score ${v.securityScore} % · ${v.totpEnabled ? '2FA TOTP actif' : 'PBKDF2-SHA256 actif'}',
+                        iconColor: v.totpEnabled ? kGreen : cs.primary,
+                        onTap: () {
+                          Navigator.of(context, rootNavigator: true).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const SecurityCenterScreen(),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                  Divider(height: 1, indent: 56, color: hairline(context)),
                   _navRow(
                     context,
-                    Icons.shield_outlined,
-                    'Sécurité & 2FA',
-                    h.twoFactorEnabled
-                        ? 'Authentification 2FA active · TLS 1.3'
-                        : '2FA désactivée — recommandé',
-                    onTap: () => _openSecuritySheet(context),
+                    Icons.lock_rounded,
+                    'Verrouiller la session',
+                    'Exiger le mot de passe maître immédiatement',
+                    onTap: () {
+                      HapticFeedback.mediumImpact();
+                      SecurityVault.instance.lock();
+                    },
                   ),
                 ],
               ),
@@ -393,76 +418,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 },
               ),
           ],
-        ),
-      ),
-    );
-  }
-
-  void _openSecuritySheet(BuildContext context) {
-    final h = Hosting.instance;
-    sheet<void>(
-      context,
-      (ctx) => ListenableBuilder(
-        listenable: h,
-        builder: (ctx, _) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Sécurité & 2FA',
-                  style: Theme.of(ctx).textTheme.titleLarge),
-              const SizedBox(height: 6),
-              Text(
-                'Protégez l\'accès à vos déploiements et à vos variables secrètes.',
-                style: Theme.of(ctx)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: subtleText(ctx)),
-              ),
-              const SizedBox(height: 14),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Authentification à deux facteurs (2FA)'),
-                subtitle: const Text('Clé matérielle ou application TOTP'),
-                value: h.twoFactorEnabled,
-                onChanged: (v) {
-                  HapticFeedback.selectionClick();
-                  h.setTwoFactor(v);
-                },
-              ),
-              const Divider(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Jeton CLI actif',
-                            style: Theme.of(ctx).textTheme.titleSmall),
-                        const SizedBox(height: 2),
-                        Text(
-                          h.maskedToken,
-                          style: const TextStyle(
-                              fontFamily: 'monospace', fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  FilledButton.tonalIcon(
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      h.regenerateToken();
-                      toast(context, 'Nouveau jeton CLI généré',
-                          icon: Icons.key_rounded);
-                    },
-                    icon: const Icon(Icons.refresh_rounded, size: 17),
-                    label: const Text('Régénérer'),
-                  ),
-                ],
-              ),
-            ],
-          ),
         ),
       ),
     );

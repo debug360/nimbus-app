@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_playstore/data.dart';
 import 'package:mon_playstore/hosting.dart';
+import 'package:mon_playstore/security.dart';
 import 'package:mon_playstore/storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,6 +10,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     LocalStorage.instance.reset();
     await LocalStorage.instance.init();
+    SecurityVault.instance.resetForTesting();
     Hosting.instance.resetDemo();
     AppState.instance.reset();
   });

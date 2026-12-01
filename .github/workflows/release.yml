@@ -76,18 +76,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.0"
+          TAG="v1.1.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \
-              build/app/outputs/flutter-apk/app-release.apk#Nimbus-v1.0.0.apk \
-              build/app/outputs/bundle/release/app-release.aab#Nimbus-v1.0.0.aab \
+              build/app/outputs/flutter-apk/app-release.apk#Nimbus-v1.1.0.apk \
+              build/app/outputs/bundle/release/app-release.aab#Nimbus-v1.1.0.aab \
               --clobber
           else
             gh release create "$TAG" \
-              build/app/outputs/flutter-apk/app-release.apk#Nimbus-v1.0.0.apk \
-              build/app/outputs/bundle/release/app-release.aab#Nimbus-v1.0.0.aab \
-              --title "Nimbus v1.0.0" \
-              --notes "Version production de Nimbus — Console d'hébergement mobile (APK Android + AAB Google Play Store)."
+              build/app/outputs/flutter-apk/app-release.apk#Nimbus-v1.1.0.apk \
+              build/app/outputs/bundle/release/app-release.aab#Nimbus-v1.1.0.aab \
+              --title "Nimbus v1.1.0 — Sécurité d'acier" \
+              --notes "Sécurité renforcée : coffre chiffré (PBKDF2-SHA256 + Encrypt-then-MAC), Keystore/Keychain/WebCrypto, vrai 2FA TOTP (RFC 6238) + codes de secours, anti-bruteforce, verrouillage auto, anti-captures FLAG_SECURE, HTTPS strict et effacement auto du presse-papiers."
           fi
 
   deploy-web:

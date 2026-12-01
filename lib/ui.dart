@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'hosting.dart';
+import 'security.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -603,10 +604,28 @@ void toast(BuildContext context, String text, {IconData icon = Icons.check_circl
 }
 
 /// Copie dans le presse-papiers avec confirmation.
-Future<void> copy(BuildContext context, String value, {String? what}) async {
+/// Si [secret] vaut true, planifie l'effacement automatique après 30 s.
+Future<void> copy(
+  BuildContext context,
+  String value, {
+  String? what,
+  bool secret = false,
+}) async {
   await Clipboard.setData(ClipboardData(text: value));
   HapticFeedback.lightImpact();
-  if (context.mounted) toast(context, '${what ?? value} copié', icon: Icons.content_copy_rounded);
+  if (secret) {
+    SecurityVault.instance.scheduleClipboardWipe(value);
+  }
+  final suffix = secret && SecurityVault.instance.clipboardAutoClear
+      ? ' · effacé dans 30 s'
+      : '';
+  if (context.mounted) {
+    toast(
+      context,
+      '${what ?? value} copié$suffix',
+      icon: secret ? Icons.lock_clock_rounded : Icons.content_copy_rounded,
+    );
+  }
 }
 
 /// Feuille du bas cohérente dans toute la console.

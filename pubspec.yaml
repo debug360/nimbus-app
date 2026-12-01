@@ -1,7 +1,7 @@
 name: mon_playstore
 description: "Nimbus — Console mobile d'hébergement et catalogue d'applications."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.10.7
@@ -13,6 +13,8 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   shared_preferences: ^2.5.5
+  crypto: ^3.0.8
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

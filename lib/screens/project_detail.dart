@@ -807,7 +807,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           visualDensity: VisualDensity.compact,
                           icon: Icon(Icons.content_copy_rounded,
                               size: 17, color: subtleText(context)),
-                          onPressed: () => copy(context, v.value, what: v.key),
+                          onPressed: () => copy(
+                            context,
+                            v.value,
+                            what: v.key,
+                            secret: v.secret,
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Supprimer',

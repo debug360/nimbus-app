@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'security.dart';
 import 'storage.dart';
 
 // ---------------------------------------------------------------------------
@@ -174,19 +175,23 @@ class EnvVar {
 
   Map<String, dynamic> toJson() => {
         'key': key,
-        'value': value,
+        'value': secret ? SecurityVault.instance.protectSecret(value) : value,
         'secret': secret,
         'targets': targets.toList(),
       };
 
-  factory EnvVar.fromJson(Map<String, dynamic> j) => EnvVar(
-        j['key'] as String? ?? '',
-        j['value'] as String? ?? '',
-        secret: j['secret'] as bool? ?? true,
-        targets: (j['targets'] as List? ?? const ['Production'])
-            .whereType<String>()
-            .toSet(),
-      );
+  factory EnvVar.fromJson(Map<String, dynamic> j) {
+    final isSecret = j['secret'] as bool? ?? true;
+    final rawVal = j['value'] as String? ?? '';
+    return EnvVar(
+      j['key'] as String? ?? '',
+      isSecret ? SecurityVault.instance.unprotectSecret(rawVal) : rawVal,
+      secret: isSecret,
+      targets: (j['targets'] as List? ?? const ['Production'])
+          .whereType<String>()
+          .toSet(),
+    );
+  }
 }
 
 class Project {
@@ -505,8 +510,11 @@ class Hosting extends ChangeNotifier {
       trafficAlerts = json['trafficAlerts'] as bool? ?? true;
       twoFactorEnabled = json['twoFactorEnabled'] as bool? ?? true;
       final savedToken = json['cliToken'] as String?;
-      if (savedToken != null && savedToken.startsWith('nmb_')) {
-        cliToken = savedToken;
+      if (savedToken != null && savedToken.isNotEmpty) {
+        final decoded = SecurityVault.instance.unprotectSecret(savedToken);
+        if (decoded.startsWith('nmb_')) {
+          cliToken = decoded;
+        }
       }
       notifyListeners();
     } catch (e) {
@@ -527,7 +535,7 @@ class Hosting extends ChangeNotifier {
       'buildNotifications': buildNotifications,
       'trafficAlerts': trafficAlerts,
       'twoFactorEnabled': twoFactorEnabled,
-      'cliToken': cliToken,
+      'cliToken': SecurityVault.instance.protectSecret(cliToken),
     });
   }
 

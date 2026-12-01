@@ -7,8 +7,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data.dart';
 import 'hosting.dart';
+import 'screens/auth.dart';
 import 'screens/onboarding.dart';
 import 'screens/shell.dart';
+import 'security.dart';
 import 'storage.dart';
 import 'theme.dart';
 
@@ -39,6 +41,7 @@ Future<void> main() async {
   };
 
   await LocalStorage.instance.init();
+  await SecurityVault.instance.init();
   loadSavedTheme();
   Hosting.instance.load();
   AppState.instance.load();
@@ -48,9 +51,37 @@ Future<void> main() async {
   runApp(const MonPlayStoreApp());
 }
 
-/// Nimbus — console mobile d'hébergement et catalogue d'applications.
-class MonPlayStoreApp extends StatelessWidget {
+/// Nimbus — console mobile d'hébergement sécurisée et catalogue d'applications.
+class MonPlayStoreApp extends StatefulWidget {
   const MonPlayStoreApp({super.key});
+
+  @override
+  State<MonPlayStoreApp> createState() => _MonPlayStoreAppState();
+}
+
+class _MonPlayStoreAppState extends State<MonPlayStoreApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      SecurityVault.instance.onAppBackgrounded();
+    } else if (state == AppLifecycleState.resumed) {
+      SecurityVault.instance.onAppResumed();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,11 +122,19 @@ class MonPlayStoreApp extends StatelessWidget {
             themeMode: mode,
             home: ValueListenableBuilder<bool>(
               valueListenable: onboardingSeen,
-              builder: (context, seen, _) => seen
-                  ? const Shell()
-                  : OnboardingScreen(
-                      onDone: () => markOnboardingSeen(true),
-                    ),
+              builder: (context, seen, _) {
+                if (!seen) {
+                  return OnboardingScreen(
+                    onDone: () => markOnboardingSeen(true),
+                  );
+                }
+                return ListenableBuilder(
+                  listenable: SecurityVault.instance,
+                  builder: (context, _) => SecurityVault.instance.isUnlocked
+                      ? const Shell()
+                      : const AuthScreen(),
+                );
+              },
             ),
           ),
         );

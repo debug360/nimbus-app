@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_playstore/data.dart';
 import 'package:mon_playstore/hosting.dart';
 import 'package:mon_playstore/main.dart';
+import 'package:mon_playstore/security.dart';
 import 'package:mon_playstore/storage.dart';
 import 'package:mon_playstore/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,13 +13,15 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     LocalStorage.instance.reset();
     await LocalStorage.instance.init();
+    SecurityVault.instance.resetForTesting();
     Hosting.instance.resetDemo();
     AppState.instance.reset();
     themeController.value = ThemeMode.light;
     onboardingSeen.value = false;
   });
 
-  testWidgets('Parcours complet Nimbus : onboarding, console, projet, quotas et profil',
+  testWidgets(
+      'Parcours complet sécurisé : onboarding → création du coffre → console → projet → profil & sécurité',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -31,12 +34,22 @@ void main() {
     await tester.tap(find.text('Passer'));
     await tester.pumpAndSettle();
 
-    // 2. Console
+    // 2. Création du coffre sécurisé (mot de passe maître fort requis)
+    expect(find.text('Sécurisez votre coffre Nimbus'), findsOneWidget);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(2), 'NimbusAcier2026!');
+    await tester.enterText(fields.at(3), 'NimbusAcier2026!');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Créer mon coffre sécurisé'));
+    await tester.pumpAndSettle();
+
+    // 3. Console déverrouillée
     expect(find.text('Nimbus'), findsOneWidget);
     expect(find.text('Trafic global · 24 h'), findsOneWidget);
     expect(find.text('Projets récents'), findsOneWidget);
 
-    // 3. Détail d'un projet (ViteFaire)
+    // 4. Détail d'un projet (ViteFaire)
     await tester.tap(find.text('ViteFaire').first);
     await tester.pumpAndSettle();
     expect(find.text('Déploiement en production'), findsOneWidget);
@@ -63,11 +76,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('API_URL'), findsOneWidget);
 
-    // Retour à la coquille (tooltip localisé en français → on cible BackButton)
+    // Retour à la coquille
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    // 4. Projets : recherche + réinitialisation des filtres
+    // 5. Projets : recherche + réinitialisation des filtres
     await tester.tap(find.text('Projets').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'introuvable_xyz');
@@ -77,7 +90,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('MonPortfolio'), findsOneWidget);
 
-    // 5. Quotas & Offres : bascule annuel & changement d'offre
+    // 6. Quotas & Offres
     await tester.tap(find.text('Quotas').last);
     await tester.pumpAndSettle();
     expect(find.text('Quotas & Offres'), findsOneWidget);
@@ -85,7 +98,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('10 €'), findsOneWidget);
 
-    // 6. Profil : thème sombre + catalogue d'applications
+    // 7. Profil : thème sombre + Centre de sécurité + Verrouillage
     await tester.tap(find.text('Profil').last);
     await tester.pumpAndSettle();
     expect(find.text('Sonya Dev'), findsOneWidget);
@@ -94,21 +107,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(themeController.value, ThemeMode.dark);
 
-    // Ouverture du catalogue et détail d'une app
-    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -450));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Catalogue d\'applications'));
+    await tester.tap(find.text('Centre de sécurité & 2FA'));
     await tester.pumpAndSettle();
-    expect(find.text('Catalogue Nimbus'), findsOneWidget);
+    expect(find.text('Centre de sécurité'), findsOneWidget);
+    expect(find.text('PBKDF2-SHA256'), findsOneWidget);
 
-    await tester.tap(find.text('PhotoMagic').first);
+    // Verrouillage immédiat depuis le centre de sécurité → écran Nimbus verrouillé
+    await tester.tap(find.byIcon(Icons.lock_rounded));
     await tester.pumpAndSettle();
-    expect(find.text('Installer'), findsOneWidget);
-
-    // Bouton favori actif
-    await tester.tap(find.byIcon(Icons.bookmark_border_rounded));
-    await tester.pumpAndSettle();
-    expect(AppState.instance.isBookmarked('photomagic'), isTrue);
+    expect(find.text('Nimbus verrouillé'), findsOneWidget);
   });
 
   testWidgets('Assistant Déployer lance un build puis permet de l\'annuler',
@@ -118,6 +127,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     onboardingSeen.value = true;
+    SecurityVault.instance.unlockForTesting();
     await tester.pumpWidget(const MonPlayStoreApp());
     await tester.pumpAndSettle();
 
